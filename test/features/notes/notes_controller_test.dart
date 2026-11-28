@@ -1,4 +1,3 @@
-import 'package:finals/features/auth/application/auth_providers.dart';
 import 'package:finals/features/notes/application/notes_providers.dart';
 import 'package:finals/features/notes/data/notes_repository.dart';
 import 'package:finals/features/notes/domain/note.dart';
@@ -62,7 +61,10 @@ class FakeNotesRepository extends Fake implements NotesRepository {
 Future<NotesController> makeController() async {
   final container = ProviderContainer(
     overrides: [
-      currentUserProvider.overrideWithValue(null),
+      // The fake notes belong to 'user-1', so that is the signed-in user.
+      notesUserIdProvider.overrideWithValue('user-1'),
+      // No local database in these tests.
+      notesLocalStoreProvider.overrideWith((ref) async => null),
       notesRepositoryProvider.overrideWithValue(FakeNotesRepository()),
     ],
   );
