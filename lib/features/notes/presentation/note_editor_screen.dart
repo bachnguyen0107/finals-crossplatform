@@ -104,7 +104,7 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
       },
     );
     _isPinned = note?.isPinned ?? false;
-    _isReadOnly = note != null;
+    _isReadOnly = note != null && note.ownerId != ref.read(notesUserIdProvider);
     // Save right away when the app is paused, hidden or closed,
     // e.g. switching browser tabs or pressing Home on Android.
     _lifecycle = AppLifecycleListener(
@@ -204,10 +204,7 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
     final currentTitle = _title.trim().isEmpty ? 'Untitled' : _title.trim();
     await showDialog<void>(
       context: context,
-      builder: (_) => ShareNoteDialog(
-        noteId: id,
-        noteTitle: currentTitle,
-      ),
+      builder: (_) => ShareNoteDialog(noteId: id, noteTitle: currentTitle),
     );
   }
 
@@ -262,6 +259,7 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
   NoteAccess _resolveAccess() {
     final note = widget.note;
     if (note == null) return NoteAccess.owner;
+    if (note.ownerId == ref.watch(notesUserIdProvider)) return NoteAccess.owner;
     final accessAsync = ref.watch(
       noteAccessProvider((noteId: note.id, ownerId: note.ownerId)),
     );
