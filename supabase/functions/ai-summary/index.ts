@@ -9,7 +9,10 @@ const corsHeaders: Record<string, string> = {
 
 const MAX_NOTE_CHARS = 12_000;
 const MIN_CONTENT_CHARS = 20;
-const GEMINI_TIMEOUT_MS = 30_000;
+// Mỗi lần gọi tối đa 20 giây, để tổng thời gian khi thử lại vẫn hợp lý.
+const GEMINI_TIMEOUT_MS = 20_000;
+// Gemini quá tải / giới hạn tạm thời: thử lại có thể thành công.
+const RETRY_STATUSES = new Set([429, 500, 503]);
 
 function jsonResponse(
   status: number,
@@ -22,6 +25,49 @@ function jsonResponse(
       "Content-Type": "application/json",
     },
   });
+}
+
+// Gọi Gemini một lần. Trả về text nếu thành công, hoặc mã HTTP nếu lỗi.
+async function callGemini(
+  model: string,
+  apiKey: string,
+  prompt: string,
+): Promise<{ text?: string; status: number }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  try {
+    const url =
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      console.error(`Gemini (${model}) returned HTTP ${res.status}:`, await res.text());
+      return { status: res.status };
+    }
+
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts)
+      ? parts
+          .map((p: { text?: unknown }) => (typeof p?.text === "string" ? p.text : ""))
+          .join("")
+          .trim()
+      : "";
+    if (!text) console.error(`Gemini (${model}) returned an empty summary`);
+    return { text, status: 200 };
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -44,6 +90,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
   const geminiModel = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
+  const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL");
 
   if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey) {
     console.error("Missing required environment variables for ai-summary");
@@ -119,60 +166,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
     "Summarize the following note in 2-4 short bullet points. Write in the same language as the note. Only use information in the note, do not add anything.\n\n---\n" +
     combinedText;
 
-  // 6. Gọi Google Gemini API với timeout 30 giây
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  // 6. Gọi Gemini: thử model chính 2 lần, rồi model dự phòng (nếu có).
+  // Chỉ thử lại khi Gemini bận hoặc timeout; sai key/model thì dừng luôn.
+  const models = fallbackModel
+    ? [geminiModel, geminiModel, fallbackModel]
+    : [geminiModel, geminiModel, geminiModel];
+  let busy = false;
 
-  try {
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
-
-    const geminiRes = await fetch(geminiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": geminiApiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }],
-          },
-        ],
-      }),
-      signal: controller.signal,
-    });
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error(
-        `Gemini API returned HTTP ${geminiRes.status}:`,
-        errText,
-      );
-      return jsonResponse(502, { error: "ai_failed" });
+  for (let i = 0; i < models.length; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      const result = await callGemini(models[i], geminiApiKey, prompt);
+      if (result.text) {
+        return jsonResponse(200, { summary: result.text });
+      }
+      busy = RETRY_STATUSES.has(result.status);
+      if (!busy) break;
+    } catch (err) {
+      // Timeout hoặc lỗi mạng tạm thời: thử lại.
+      console.error(`Gemini (${models[i]}) request failed or timed out:`, err);
+      busy = true;
     }
-
-    const data = await geminiRes.json();
-    const parts = data?.candidates?.[0]?.content?.parts;
-    const summary = Array.isArray(parts)
-      ? parts
-          .map((p: { text?: unknown }) =>
-            typeof p?.text === "string" ? p.text : "",
-          )
-          .join("")
-          .trim()
-      : "";
-
-    if (!summary) {
-      console.error("Gemini API returned empty summary payload");
-      return jsonResponse(502, { error: "ai_failed" });
-    }
-
-    return jsonResponse(200, { summary });
-  } catch (err) {
-    console.error("Gemini API request failed or timed out:", err);
-    return jsonResponse(502, { error: "ai_failed" });
-  } finally {
-    clearTimeout(timeoutId);
   }
+
+  return busy
+    ? jsonResponse(503, { error: "ai_busy" })
+    : jsonResponse(502, { error: "ai_failed" });
 });

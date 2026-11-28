@@ -19,9 +19,7 @@ void main() {
         invoker: (functionName, {body}) async {
           calledFunction = functionName;
           sentBody = body;
-          return <String, dynamic>{
-            'summary': '- Bullet one\n- Bullet two',
-          };
+          return <String, dynamic>{'summary': '- Bullet one\n- Bullet two'};
         },
       );
 
@@ -119,6 +117,65 @@ void main() {
             (e) => e.message,
             'message',
             'The AI could not summarize this note. Please try again.',
+          ),
+        ),
+      );
+    });
+    test('maps ai_busy error to AiFailure', () async {
+      final repo = AiRepository(
+        dummyClient,
+        invoker: (functionName, {body}) async {
+          throw const FunctionException(
+            status: 503,
+            details: <String, dynamic>{'error': 'ai_busy'},
+          );
+        },
+      );
+
+      await expectLater(
+        () => repo.summarize('note-123'),
+        throwsA(
+          isA<AiFailure>().having(
+            (e) => e.message,
+            'message',
+            'The AI is busy right now. Please try again in a moment.',
+          ),
+        ),
+      );
+    });
+
+    test('treats a 503 without details as ai_busy', () async {
+      final repo = AiRepository(
+        dummyClient,
+        invoker: (functionName, {body}) async {
+          throw const FunctionException(status: 503);
+        },
+      );
+
+      await expectLater(
+        () => repo.summarize('note-123'),
+        throwsA(isA<AiFailure>().having((e) => e.code, 'code', 'ai_busy')),
+      );
+    });
+
+    test('maps db_error to AiFailure', () async {
+      final repo = AiRepository(
+        dummyClient,
+        invoker: (functionName, {body}) async {
+          throw const FunctionException(
+            status: 500,
+            details: <String, dynamic>{'error': 'db_error'},
+          );
+        },
+      );
+
+      await expectLater(
+        () => repo.summarize('note-123'),
+        throwsA(
+          isA<AiFailure>().having(
+            (e) => e.message,
+            'message',
+            'Could not load this note. Please try again.',
           ),
         ),
       );
