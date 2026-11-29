@@ -249,3 +249,32 @@ manually from the Actions tab) and sends a small request to:
 It needs two repository secrets (Settings -> Secrets and variables -> Actions):
     SUPABASE_URL
     SUPABASE_ANON_KEY
+
+12. GitHub contribution evidence
+Repository: https://github.com/bachnguyen0107/finals-crossplatform
+Required period: four consecutive weeks, Nov 2 - Nov 29, 2026 (GMT+7).
+
+GitHub's Pulse page counts 5 authors because some commits were made with a
+different Git name or email. All of them belong to the three team members:
+
+  Nguyen (bachnguyen0107)
+    - bachnguyen0107 <tranbachnguyen0805@gmail.com>
+  Minh (leminh)
+    - leminh <holeminh05@gmail.com>
+    - holeminh05 <holeminh05@gmail.com>
+  Huy (VuongGiaHuy-lab)
+    - VuongGiaHuy-lab <huycter2019@gmail.com>
+    - VuongGiaHuy-lab <523k0009@student.tdtu.edu.vn>   (student email)
+    - VuongGiaHuy_2 <huycter2019@gmail.com>
+    - VuongGiaHuy-lab <EMAIL_CHINH_CUA_TAI_KHOAN_VuongGiaHuy-lab>
+      (a placeholder email that was not replaced in the local Git config;
+       these 2 commits in the week of Nov 16-22 cannot be linked to the
+       GitHub account, so they may not appear on the Contributors chart)
+
+Commits per member per week on main, counted with git log:
+
+  Week            Nguyen   Minh   Huy
+  Nov 02 - 08        4       2      2
+  Nov 09 - 15        4       5      3
+  Nov 16 - 22        3       2      2
+  Nov 23 - 29       10       9     11
