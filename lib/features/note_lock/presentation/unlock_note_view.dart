@@ -4,10 +4,7 @@ import '../data/note_lock_repository.dart';
 
 /// Màn hình nhập mật khẩu để mở phiên làm việc của ghi chú đang khóa.
 class UnlockNoteView extends StatefulWidget {
-  const UnlockNoteView({
-    super.key,
-    required this.onUnlock,
-  });
+  const UnlockNoteView({super.key, required this.onUnlock});
 
   final Future<void> Function(String password) onUnlock;
 
@@ -45,19 +42,16 @@ class _UnlockNoteViewState extends State<UnlockNoteView> {
     try {
       await widget.onUnlock(password);
     } on NoteLockFailure catch (error) {
+      if (mounted) setState(() => _errorText = error.message);
+    } catch (_) {
       if (mounted) {
-        setState(() {
-          _errorText = error.message;
-          _loading = false;
-        });
+        setState(
+          () => _errorText = 'Could not unlock the note. Please try again.',
+        );
       }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _errorText = error.toString();
-          _loading = false;
-        });
-      }
+    } finally {
+      // Stop the spinner whether it worked or not.
+      if (mounted) setState(() => _loading = false);
     }
   }
 
