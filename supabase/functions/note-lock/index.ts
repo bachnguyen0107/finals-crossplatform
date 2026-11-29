@@ -120,7 +120,6 @@ async function verifyPassword(
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  // Xử lý CORS preflight cho nền tảng Web
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders });
   }
@@ -137,7 +136,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(500, { error: "server_misconfigured" });
   }
 
-  // 1. Xác thực người dùng qua JWT trong header Authorization bằng anon client
   const authHeader = req.headers.get("Authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return jsonResponse(401, { error: "unauthorized" });
@@ -162,7 +160,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(401, { error: "unauthorized" });
   }
 
-  // 2. Đọc và kiểm tra JSON body
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -184,7 +181,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(400, { error: "invalid_note_id" });
   }
 
-  // 3. Khởi tạo service_role client để đọc/ghi notes và note_locks
   const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
     auth: {
       persistSession: false,
@@ -192,7 +188,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     },
   });
 
-  // 4. Kiểm tra note tồn tại và thuộc quyền sở hữu của user hiện tại
   const { data: note, error: noteError } = await adminClient
     .from("notes")
     .select("id, owner_id, content, is_locked")
@@ -211,7 +206,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(403, { error: "forbidden" });
   }
 
-  // 5. Xử lý action "lock"
   if (action === "lock") {
     if (note.is_locked) {
       return jsonResponse(400, { error: "already_locked" });
@@ -255,7 +249,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(200, { ok: true });
   }
 
-  // Các action còn lại đều yêu cầu note đang khóa và kiểm tra mật khẩu hiện tại
   if (typeof password !== "string" || password.length === 0) {
     return jsonResponse(400, { error: "wrong_password" });
   }
@@ -353,6 +346,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
 
       return jsonResponse(200, { ok: true, content: restoredContent });
+    }
+
+    case "delete": {
+      const { error: deleteNoteError } = await adminClient
+        .from("notes")
+        .delete()
+        .eq("id", noteId)
+        .eq("owner_id", user.id);
+
+      if (deleteNoteError) {
+        return jsonResponse(500, { error: "delete_failed" });
+      }
+
+      return jsonResponse(200, { deleted: true });
     }
 
     default:
