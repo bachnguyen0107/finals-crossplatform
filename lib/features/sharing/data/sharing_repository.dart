@@ -18,7 +18,7 @@ class SharingRepository {
 
   static const _sharesTable = 'shares';
   static const _shareColumns =
-      'id, note_id, owner_id, recipient_id, permission, created_at';
+      'id, note_id, owner_id, recipient_id, permission, created_at, recipient_email';
 
   String get _currentUserId {
     final id = _client.auth.currentUser?.id;
