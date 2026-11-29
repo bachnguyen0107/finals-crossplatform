@@ -326,7 +326,9 @@ class NotesController extends AsyncNotifier<List<Note>> {
     final count = await local.pendingCount();
     if (ref.mounted) ref.read(notesPendingCountProvider.notifier).set(count);
   }
-
+  // A change made somewhere else (another person or device), seen through
+  // realtime. Updates the list and the device copy like a normal save.
+    void applyRemoteChange(Note note) => _replace(note);
   // Update the list and the local cache after a successful server write.
   void _replace(Note note) {
     if (note.ownerId != ref.read(notesUserIdProvider)) {

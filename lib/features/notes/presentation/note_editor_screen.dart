@@ -17,6 +17,7 @@ import '../../sharing/domain/share_models.dart';
 import '../../sharing/presentation/share_note_dialog.dart';
 import '../application/auto_saver.dart';
 import '../application/notes_providers.dart';
+import '../application/note_realtime.dart';
 import '../domain/note.dart';
 import 'widgets/delete_note_dialog.dart';
 import 'widgets/save_status_indicator.dart';
@@ -165,11 +166,9 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
     if (_isLocked) {
       final sessionPassword = _sessionPassword;
       if (id == null || sessionPassword == null) return;
-      await ref.read(noteLockRepositoryProvider).save(
-            noteId: id,
-            password: sessionPassword,
-            content: content,
-          );
+      await ref
+          .read(noteLockRepositoryProvider)
+          .save(noteId: id, password: sessionPassword, content: content);
       // Keep notes.content empty while locked so the DB trigger allows title updates.
       await _notes.saveNote(id, title: title, content: '');
       return;
@@ -489,6 +488,47 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
     messenger.showSnackBar(const SnackBar(content: Text('Note deleted')));
   }
 
+  // Someone else changed the note (or the same user on another device).
+  void _applyRemoteChange(Note remote) {
+    if (!mounted || _deleted || _closing) return;
+    // Lock state changed elsewhere: reload so the right view is shown.
+    if (remote.isLocked != _isLocked) {
+      ref.invalidate(noteByIdProvider(remote.id));
+      return;
+    }
+    // Locked content never travels through realtime.
+    if (_isLocked) return;
+    if (_saver.hasUnsavedChanges) return;
+    if (remote.title == _title && remote.content == _content) return;
+
+    setState(() {
+      _title = remote.title;
+      _content = remote.content;
+      _replaceText(_titleController, remote.title);
+      _replaceText(_contentController, remote.content);
+    });
+    _notes.applyRemoteChange(remote);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('This note was updated by someone else.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  // Swap the text but keep the cursor where it was when possible.
+  static void _replaceText(TextEditingController controller, String text) {
+    if (controller.text == text) return;
+    final offset = controller.selection.baseOffset;
+    final safeOffset = offset < 0 || offset > text.length
+        ? text.length
+        : offset;
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: safeOffset),
+    );
+  }
+
   NoteAccess _resolveAccess() {
     final note = widget.note;
     if (note == null) return NoteAccess.owner;
@@ -510,8 +550,17 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
     final isReadOnly = access == NoteAccess.read;
     _isReadOnly = isReadOnly;
 
-    final showOwnerLockedView = _isLocked && isOwner && _sessionPassword == null;
+    final showOwnerLockedView =
+        _isLocked && isOwner && _sessionPassword == null;
     final showRecipientLockedView = _isLocked && !isOwner;
+    // Live updates while the note is open.
+    final liveNoteId = _noteId;
+    if (liveNoteId != null) {
+      ref.listen<AsyncValue<Note>>(noteChangesProvider(liveNoteId), (_, next) {
+        final remote = next.value;
+        if (remote != null) _applyRemoteChange(remote);
+      });
+    }
 
     return PopScope(
       // Handle system/browser back ourselves so pending changes are saved.
@@ -608,8 +657,8 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
         body: showRecipientLockedView
             ? const _OwnerLockedMessage()
             : showOwnerLockedView
-                ? UnlockNoteView(onUnlock: _unlockSession)
-                : _buildFields(context, access),
+            ? UnlockNoteView(onUnlock: _unlockSession)
+            : _buildFields(context, access),
       ),
     );
   }
