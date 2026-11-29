@@ -82,6 +82,29 @@ void main() {
       expect(calls[1]['new_password'], 'new-secret');
       expect(calls[2]['action'], 'unlock');
     });
+
+    test('delete sends expected payload and succeeds', () async {
+      String? calledFunction;
+      JsonMap? sentBody;
+
+      final repo = NoteLockRepository(
+        dummyClient,
+        invoker: (functionName, {body}) async {
+          calledFunction = functionName;
+          sentBody = body;
+          return <String, dynamic>{'deleted': true};
+        },
+      );
+
+      await repo.delete(noteId: 'note-1', password: 'secret');
+
+      expect(calledFunction, 'note-lock');
+      expect(sentBody, <String, dynamic>{
+        'action': 'delete',
+        'note_id': 'note-1',
+        'password': 'secret',
+      });
+    });
   });
 
   group('NoteLockRepository error mapping', () {
@@ -98,6 +121,27 @@ void main() {
 
       await expectLater(
         () => repo.open(noteId: 'note-1', password: 'wrong'),
+        throwsA(
+          isA<NoteLockFailure>()
+              .having((e) => e.message, 'message', 'Incorrect password')
+              .having((e) => e.code, 'code', 'wrong_password'),
+        ),
+      );
+    });
+
+    test('maps wrong_password on delete to Incorrect password', () async {
+      final repo = NoteLockRepository(
+        dummyClient,
+        invoker: (functionName, {body}) async {
+          throw const FunctionException(
+            status: 400,
+            details: <String, dynamic>{'error': 'wrong_password'},
+          );
+        },
+      );
+
+      await expectLater(
+        () => repo.delete(noteId: 'note-1', password: 'wrong'),
         throwsA(
           isA<NoteLockFailure>()
               .having((e) => e.message, 'message', 'Incorrect password')

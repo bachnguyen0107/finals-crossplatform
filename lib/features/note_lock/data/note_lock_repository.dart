@@ -116,6 +116,18 @@ class NoteLockRepository {
     return content is String ? content : '';
   }
 
+  /// Xóa vĩnh viễn ghi chú đang khóa sau khi xác thực mật khẩu.
+  Future<void> delete({
+    required String noteId,
+    required String password,
+  }) async {
+    await _callFunction(<String, dynamic>{
+      'action': 'delete',
+      'note_id': noteId,
+      'password': password,
+    });
+  }
+
   Future<JsonMap> _callFunction(JsonMap body) async {
     try {
       final rawData = await _invoker(_functionName, body: body);
