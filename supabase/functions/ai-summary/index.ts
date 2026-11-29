@@ -36,8 +36,7 @@ async function callGemini(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
   try {
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
       headers: {
@@ -51,7 +50,10 @@ async function callGemini(
     });
 
     if (!res.ok) {
-      console.error(`Gemini (${model}) returned HTTP ${res.status}:`, await res.text());
+      console.error(
+        `Gemini (${model}) returned HTTP ${res.status}:`,
+        await res.text(),
+      );
       return { status: res.status };
     }
 
@@ -59,7 +61,9 @@ async function callGemini(
     const parts = data?.candidates?.[0]?.content?.parts;
     const text = Array.isArray(parts)
       ? parts
-          .map((p: { text?: unknown }) => (typeof p?.text === "string" ? p.text : ""))
+          .map((p: { text?: unknown }) =>
+            typeof p?.text === "string" ? p.text : "",
+          )
           .join("")
           .trim()
       : "";
@@ -163,7 +167,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const combinedText = `${title}\n\n${content}`.slice(0, MAX_NOTE_CHARS);
   const prompt =
-    "Summarize the following note in 2-4 short bullet points. Write in the same language as the note. Only use information in the note, do not add anything.\n\n---\n" +
+    'Summarize the note below in 2-4 short bullet points that start with "- ".\n' +
+    "Rules:\n" +
+    "- Write in the main language of the note. If the note mixes languages or the language is unclear, write in English.\n" +
+    "- Output only the bullet points: no title, no introduction, no closing sentence.\n" +
+    "- Only use information from the note. Do not add anything.\n\n" +
+    "---\n" +
     combinedText;
 
   // 6. Gọi Gemini: thử model chính 2 lần, rồi model dự phòng (nếu có).
