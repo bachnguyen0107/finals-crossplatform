@@ -1,11 +1,5 @@
 NOTES — 503107 Cross-Platform Mobile App Development, Final Project
-
-- <Full name> — <Student ID>
-- <Full name> — <Student ID>
-- <Full name> — <Student ID>
-
 Links
------
 - Flutter Web (deployed):  https://final-2e9fd.web.app
 - GitHub repository:       https://github.com/bachnguyen0107/finals-crossplatform
 - Native platform:         Android (release APK: release/app-release.apk)
