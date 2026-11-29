@@ -102,6 +102,19 @@ class SharingRepository {
     });
   }
 
+  // Ids of my notes that are shared with at least one person.
+  Future<Set<String>> fetchMySharedNoteIds() {
+    return _run(() async {
+      final rows = await _client
+          .from(_sharesTable)
+          .select('note_id')
+          .eq('owner_id', _currentUserId);
+      return (rows as List<dynamic>)
+          .map((e) => (e as Map<String, dynamic>)['note_id'] as String)
+          .toSet();
+    });
+  }
+
   Future<List<SharedNoteItem>> fetchSharedWithMe() {
     return _run(() async {
       final rows = await _client.rpc('shared_with_me');

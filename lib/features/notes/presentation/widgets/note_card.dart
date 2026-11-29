@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../sharing/application/sharing_providers.dart';
 import '../../domain/note.dart';
 
 class NoteCard extends StatelessWidget {
@@ -74,32 +76,59 @@ class NoteCard extends StatelessWidget {
 }
 
 /// Status indicators. A note can show several at once.
-/// The shared indicator is added when sharing is implemented.
-class NoteStatusIcons extends StatelessWidget {
+class NoteStatusIcons extends ConsumerWidget {
   const NoteStatusIcons({super.key, required this.note});
 
   final Note note;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = Theme.of(context).colorScheme.primary;
+    final sharedIds =
+        ref.watch(mySharedNoteIdsProvider).value ?? const <String>{};
+
+    final icons = <Widget>[
+      if (note.isPinned)
+        _StatusIcon(icon: Icons.push_pin, label: 'Pinned', color: color),
+      if (sharedIds.contains(note.id))
+        _StatusIcon(
+          icon: Icons.people_alt_outlined,
+          label: 'Shared',
+          color: color,
+        ),
+      if (note.isLocked)
+        _StatusIcon(icon: Icons.lock, label: 'Locked', color: color),
+    ];
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (note.isPinned)
-          Tooltip(
-            message: 'Pinned',
-            child: Icon(Icons.push_pin, size: 18, color: color),
-          ),
-        if (note.isLocked)
+        for (var i = 0; i < icons.length; i++)
           Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Tooltip(
-              message: 'Locked',
-              child: Icon(Icons.lock, size: 18, color: color),
-            ),
+            padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+            child: icons[i],
           ),
       ],
+    );
+  }
+}
+
+class _StatusIcon extends StatelessWidget {
+  const _StatusIcon({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      child: Icon(icon, size: 18, color: color),
     );
   }
 }

@@ -9,40 +9,46 @@ final sharingRepositoryProvider = Provider<SharingRepository>((ref) {
   return SharingRepository(ref.watch(supabaseClientProvider));
 });
 
-final noteSharesProvider = AsyncNotifierProvider.family<
-    NoteSharesController, List<ShareItem>, String>(
-  NoteSharesController.new,
-);
+final noteSharesProvider =
+    AsyncNotifierProvider.family<NoteSharesController, List<ShareItem>, String>(
+      NoteSharesController.new,
+    );
 
-final sharedWithMeProvider = FutureProvider.autoDispose<List<SharedNoteItem>>(
-  (ref) async {
-    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
-    if (userId == null) return const <SharedNoteItem>[];
-    return ref.watch(sharingRepositoryProvider).fetchSharedWithMe();
-  },
-);
+final sharedWithMeProvider = FutureProvider.autoDispose<List<SharedNoteItem>>((
+  ref,
+) async {
+  final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+  if (userId == null) return const <SharedNoteItem>[];
+  return ref.watch(sharingRepositoryProvider).fetchSharedWithMe();
+});
+
+final mySharedNoteIdsProvider = FutureProvider<Set<String>>((ref) async {
+  final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+  if (userId == null) return const <String>{};
+  return ref.watch(sharingRepositoryProvider).fetchMySharedNoteIds();
+});
 
 final noteAccessProvider = FutureProvider.autoDispose
     .family<NoteAccess, ({String noteId, String ownerId})>((ref, key) async {
-  final userId = ref.watch(notesUserIdProvider);
-  if (userId != null && key.ownerId == userId) {
-    return NoteAccess.owner;
-  }
-
-  try {
-    final sharedList = await ref.watch(sharedWithMeProvider.future);
-    for (final item in sharedList) {
-      if (item.noteId == key.noteId) {
-        return item.permission == SharePermission.edit
-            ? NoteAccess.edit
-            : NoteAccess.read;
+      final userId = ref.watch(notesUserIdProvider);
+      if (userId != null && key.ownerId == userId) {
+        return NoteAccess.owner;
       }
-    }
-    return NoteAccess.read;
-  } catch (_) {
-    return NoteAccess.read;
-  }
-});
+
+      try {
+        final sharedList = await ref.watch(sharedWithMeProvider.future);
+        for (final item in sharedList) {
+          if (item.noteId == key.noteId) {
+            return item.permission == SharePermission.edit
+                ? NoteAccess.edit
+                : NoteAccess.read;
+          }
+        }
+        return NoteAccess.read;
+      } catch (_) {
+        return NoteAccess.read;
+      }
+    });
 
 class NoteSharesController extends AsyncNotifier<List<ShareItem>> {
   NoteSharesController(this.noteId);
@@ -76,11 +82,10 @@ class NoteSharesController extends AsyncNotifier<List<ShareItem>> {
     final existing = state.value ?? const <ShareItem>[];
     if (currentEmail != null &&
         existing.any(
-          (item) => item.recipientEmail?.trim().toLowerCase() == normalizedEmail,
+          (item) =>
+              item.recipientEmail?.trim().toLowerCase() == normalizedEmail,
         )) {
-      throw const SharingFailure(
-        'This note is already shared with this user.',
-      );
+      throw const SharingFailure('This note is already shared with this user.');
     }
 
     final recipientId = await _repo.findUserIdByEmail(normalizedEmail);
@@ -91,9 +96,7 @@ class NoteSharesController extends AsyncNotifier<List<ShareItem>> {
     }
 
     if (existing.any((item) => item.recipientId == recipientId)) {
-      throw const SharingFailure(
-        'This note is already shared with this user.',
-      );
+      throw const SharingFailure('This note is already shared with this user.');
     }
 
     final created = await _repo.addShare(
@@ -104,6 +107,7 @@ class NoteSharesController extends AsyncNotifier<List<ShareItem>> {
     );
 
     state = AsyncData(<ShareItem>[created, ...existing]);
+    ref.invalidate(mySharedNoteIdsProvider);
   }
 
   Future<void> changePermission({
@@ -130,5 +134,6 @@ class NoteSharesController extends AsyncNotifier<List<ShareItem>> {
     await _repo.revokeShare(shareId);
     final current = state.value ?? const <ShareItem>[];
     state = AsyncData(current.where((item) => item.id != shareId).toList());
+    ref.invalidate(mySharedNoteIdsProvider);
   }
 }

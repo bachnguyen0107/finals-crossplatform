@@ -4,6 +4,7 @@ import 'package:finals/features/notes/presentation/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:finals/features/sharing/application/sharing_providers.dart';
 
 class FakeNotesController extends NotesController {
   FakeNotesController(this.notes);
@@ -34,11 +35,16 @@ Note makeNote(
   );
 }
 
-Future<void> pumpHome(WidgetTester tester, List<Note> notes) async {
+Future<void> pumpHome(
+  WidgetTester tester,
+  List<Note> notes, {
+  Set<String> sharedIds = const {},
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         notesControllerProvider.overrideWith(() => FakeNotesController(notes)),
+        mySharedNoteIdsProvider.overrideWith((ref) async => sharedIds),
       ],
       child: const MaterialApp(home: HomeScreen()),
     ),
@@ -74,5 +80,23 @@ void main() {
     expect(find.byTooltip('Locked'), findsOneWidget);
     expect(find.text('secret text'), findsNothing);
     expect(find.text('Locked note'), findsOneWidget);
+  });
+    testWidgets('a note can show shared, pinned and locked icons together', (
+    tester,
+  ) async {
+    await pumpHome(
+      tester,
+      [makeNote('all', pinned: true, locked: true)],
+      sharedIds: {'all'},
+    );
+
+    expect(find.byTooltip('Pinned'), findsOneWidget);
+    expect(find.byTooltip('Shared'), findsOneWidget);
+    expect(find.byTooltip('Locked'), findsOneWidget);
+
+    // Same icons in list view.
+    await tester.tap(find.byTooltip('Show as list'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Shared'), findsOneWidget);
   });
 }
