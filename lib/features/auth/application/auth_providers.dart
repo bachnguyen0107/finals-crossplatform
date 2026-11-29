@@ -25,12 +25,14 @@ final currentUserProvider = Provider<User?>((ref) {
   );
 });
 
+final accountActivatedProvider = FutureProvider<bool>((ref) async {
+  final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+  if (userId == null) return true;
+  return ref.watch(authRepositoryProvider).isAccountActivated();
+});
+
 final isEmailVerifiedProvider = Provider<bool>((ref) {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) {
-    return false;
-  }
-  return user.emailConfirmedAt != null;
+  return ref.watch(accountActivatedProvider).value ?? true;
 });
 
 class PasswordRecoveryInProgressNotifier extends Notifier<bool> {

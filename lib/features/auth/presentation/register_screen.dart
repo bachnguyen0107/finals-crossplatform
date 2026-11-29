@@ -88,12 +88,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _errorMessage = null;
     });
 
+    final repository = ref.read(authRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
     try {
-      await ref.read(authRepositoryProvider).signUp(
-            email: _emailController.text.trim(),
-            password: _passwordController.text,
-            displayName: _displayNameController.text.trim(),
-          );
+      await repository.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        displayName: _displayNameController.text.trim(),
+      );
+      try {
+        await repository.sendActivationEmail();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Account created. We sent you an activation email.'),
+          ),
+        );
+      } on AuthFailure catch (e) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Account created, but the activation email could not be sent. '
+              '${e.message} You can resend it from the banner.',
+            ),
+          ),
+        );
+      }
       if (!mounted) return;
       context.go('/home');
     } on AuthFailure catch (e) {
@@ -153,9 +173,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         child: Text(
                           _errorMessage!,
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onErrorContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer,
                           ),
                         ),
                       ),
@@ -261,9 +281,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () => context.go('/login'),
+                      onPressed: _isLoading ? null : () => context.go('/login'),
                       child: const Text('Already have an account? Login'),
                     ),
                   ],

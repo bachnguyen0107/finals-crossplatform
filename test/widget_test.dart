@@ -54,7 +54,7 @@ class FakeAuthRepository implements AuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {}
-@override
+  @override
   Future<UserResponse> updateDisplayName(String displayName) async {
     return UserResponse.fromJson(const {});
   }
@@ -70,31 +70,41 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+  
+  @override
+  Future<void> sendActivationEmail() async {}
+
+  @override
+  Future<void> activateAccount({String? tokenHash, String? code}) async {}
+
+  @override
+  Future<bool> isAccountActivated() async => true;
 }
 
 void main() {
-  testWidgets('Login screen displays email, password fields and validates input', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-        ],
-        child: const NoteApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Login screen displays email, password fields and validates input',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          ],
+          child: const NoteApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Login'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, 'Password'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Login'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Password'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
 
-    await tester.tap(find.text('Sign In'));
-    await tester.pump();
+      await tester.tap(find.text('Sign In'));
+      await tester.pump();
 
-    expect(find.text('Email is required.'), findsOneWidget);
-    expect(find.text('Password is required.'), findsOneWidget);
-  });
+      expect(find.text('Email is required.'), findsOneWidget);
+      expect(find.text('Password is required.'), findsOneWidget);
+    },
+  );
 }

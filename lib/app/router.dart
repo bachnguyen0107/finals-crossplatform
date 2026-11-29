@@ -3,23 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../features/sharing/presentation/shared_notes_screen.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/change_password_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
+import '../features/auth/presentation/activate_account_screen.dart';
 import '../features/labels/presentation/labels_screen.dart';
 import '../features/notes/presentation/home_screen.dart';
 import '../features/notes/presentation/note_editor_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import 'app_shell.dart';
 
-const publicRoutes = <String>[
-  '/login',
-  '/register',
-  '/forgot-password',
-];
+const publicRoutes = <String>['/login', '/register', '/forgot-password'];
 
 class _AuthStreamListenable extends ChangeNotifier {
   _AuthStreamListenable(Stream<dynamic> stream) {
@@ -54,13 +52,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoggedIn = authRepository.currentSession != null;
       final isRecoveryInProgress = ref.read(passwordRecoveryInProgressProvider);
       final isPublicRoute = publicRoutes.contains(state.matchedLocation);
+      // The activation page works whether the user is logged in or not.
+      final isActivation = state.matchedLocation == '/activate';
 
       if (isLoggedIn && isRecoveryInProgress) {
         return state.matchedLocation == '/forgot-password'
             ? null
             : '/forgot-password';
       }
-      if (!isLoggedIn && !isPublicRoute) {
+      if (!isLoggedIn && !isPublicRoute && !isActivation) {
         return '/login';
       }
       if (isLoggedIn && isPublicRoute) {
@@ -75,10 +75,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/forgot-password',
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
+
+      GoRoute(
+        path: '/activate',
+        builder: (_, state) => ActivateAccountScreen(
+          tokenHash: state.uri.queryParameters['token_hash'],
+        ),
+      ),
+
       GoRoute(
         path: '/settings/change-password',
         builder: (_, _) => const ChangePasswordScreen(),
       ),
+      
       GoRoute(path: '/notes/new', builder: (_, _) => const NoteEditorScreen()),
       GoRoute(
         path: '/notes/:id',

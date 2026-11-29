@@ -149,16 +149,79 @@ class AuthRepository {
     }
   }
 
+  Future<void> sendActivationEmail() async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null || email.isEmpty) {
+      throw const AuthFailure('Please sign in again to activate your account.');
+    }
+    try {
+      await _client.auth
+          .signInWithOtp(email: email, shouldCreateUser: false)
+          .timeout(_networkTimeout);
+    } on TimeoutException {
+      throw const AuthFailure(_connectionErrorMessage);
+    } on AuthException catch (e) {
+      throw AuthFailure(authErrorMessage(e));
+    } catch (_) {
+      throw const AuthFailure(_connectionErrorMessage);
+    }
+  }
+
+  Future<void> activateAccount({String? tokenHash, String? code}) async {
+    final body = <String, dynamic>{};
+    if (tokenHash != null) {
+      body['token_hash'] = tokenHash;
+    } else {
+      final email = _client.auth.currentUser?.email;
+      if (email == null || code == null) {
+        throw const AuthFailure(
+          'Please sign in again to activate your account.',
+        );
+      }
+      body['email'] = email;
+      body['token'] = code.trim();
+    }
+    try {
+      await _client.functions
+          .invoke('activate-account', body: body)
+          .timeout(_networkTimeout);
+    } on TimeoutException {
+      throw const AuthFailure(_connectionErrorMessage);
+    } on FunctionException catch (e) {
+      final details = e.details;
+      if (details is Map && details['error'] == 'invalid_code') {
+        throw const AuthFailure(
+          'This activation code is invalid or has expired. '
+          'Please request a new email.',
+        );
+      }
+      throw const AuthFailure(
+        'Unable to activate your account. Please try again.',
+      );
+    } catch (_) {
+      throw const AuthFailure(_connectionErrorMessage);
+    }
+  }
+
+  Future<bool> isAccountActivated() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final row = await _client
+        .from('account_activations')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle()
+        .timeout(_networkTimeout);
+    return row != null;
+  }
+
   Future<AuthResponse> signIn({
     required String email,
     required String password,
   }) async {
     try {
       return await _client.auth
-          .signInWithPassword(
-            email: email.trim(),
-            password: password,
-          )
+          .signInWithPassword(email: email.trim(), password: password)
           .timeout(_networkTimeout);
     } on TimeoutException {
       throw const AuthFailure(_connectionErrorMessage);
@@ -232,10 +295,7 @@ class AuthRepository {
 
     try {
       await _client.auth
-          .signInWithPassword(
-            email: email,
-            password: currentPassword,
-          )
+          .signInWithPassword(email: email, password: currentPassword)
           .timeout(_networkTimeout);
     } on TimeoutException {
       throw const AuthFailure(_connectionErrorMessage);
@@ -327,10 +387,7 @@ class AuthRepository {
       await _client.auth
           .updateUser(
             UserAttributes(
-              data: {
-                'avatar_path': storagePath,
-                'avatar_url': cacheBustedUrl,
-              },
+              data: {'avatar_path': storagePath, 'avatar_url': cacheBustedUrl},
             ),
           )
           .timeout(_networkTimeout);
@@ -359,7 +416,9 @@ class AuthRepository {
     } on AuthException catch (e) {
       throw AuthFailure(authErrorMessage(e));
     } catch (_) {
-      throw const AuthFailure('Unable to sign out right now. Please try again.');
+      throw const AuthFailure(
+        'Unable to sign out right now. Please try again.',
+      );
     }
   }
 }
