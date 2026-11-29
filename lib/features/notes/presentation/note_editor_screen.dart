@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../ai/presentation/note_summary_sheet.dart';
 import '../../attachments/presentation/note_attachments_section.dart';
 import '../../labels/application/labels_providers.dart';
 import '../../note_lock/application/note_lock_providers.dart';
@@ -402,6 +403,16 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
     );
   }
 
+  Future<void> _openSummarySheet() async {
+    final id = _noteId;
+    if (id == null || _isLocked) return;
+    if (!_isReadOnly) {
+      await _saver.flush();
+    }
+    if (!mounted) return;
+    await showNoteSummarySheet(context, id);
+  }
+
   Future<void> _togglePin() async {
     if (_pinning) return;
     // Make sure the note exists on the server before pinning it.
@@ -537,6 +548,12 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
                   ],
                 ),
           actions: [
+            if (_noteId != null && !_isLocked)
+              IconButton(
+                tooltip: 'Summarize',
+                icon: const Icon(Icons.auto_awesome_outlined),
+                onPressed: _openSummarySheet,
+              ),
             if (isOwner && _noteId != null && !_isLocked)
               IconButton(
                 tooltip: 'Lock note',
