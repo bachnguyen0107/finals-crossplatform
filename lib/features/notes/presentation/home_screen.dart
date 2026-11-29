@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import 'package:finals/features/ai_qa/presentation/ask_ai_screen.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../labels/application/labels_providers.dart';
 import '../application/note_view_mode.dart';
@@ -65,6 +65,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               isGrid ? Icons.view_agenda_outlined : Icons.grid_view_outlined,
             ),
             onPressed: () => ref.read(noteViewModeProvider.notifier).toggle(),
+          ),
+          IconButton(
+            tooltip: 'Ask AI',
+            icon: const Icon(Icons.question_answer_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AskAiScreen()),
+            ),
           ),
           IconButton(
             tooltip: 'Refresh',
