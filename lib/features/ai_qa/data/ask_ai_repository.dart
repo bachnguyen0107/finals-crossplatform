@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:finals/features/ai_qa/domain/ai_answer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,10 +10,7 @@ typedef AskAiInvoker = Future<FunctionResponse> Function(
 });
 
 class AskAiFailure implements Exception {
-  const AskAiFailure({
-    required this.message,
-    this.code,
-  });
+  const AskAiFailure({required this.message, this.code});
 
   final String message;
   final String? code;
@@ -24,10 +20,8 @@ class AskAiFailure implements Exception {
 }
 
 class AskAiRepository {
-  AskAiRepository(
-    SupabaseClient client, {
-    AskAiInvoker? invoker,
-  }) : _invoker = invoker ?? client.functions.invoke;
+  AskAiRepository(SupabaseClient client, {AskAiInvoker? invoker})
+    : _invoker = invoker ?? client.functions.invoke;
 
   final AskAiInvoker _invoker;
 
@@ -66,10 +60,10 @@ class AskAiRepository {
     } on AskAiFailure {
       rethrow;
     } on FunctionException catch (e) {
-      final code = _extractErrorCode(e.details);
+      // A 503 without a body still means the AI is busy.
+      final code =
+          _extractErrorCode(e.details) ?? (e.status == 503 ? 'ai_busy' : null);
       throw _failureFromCode(code);
-    } on SocketException {
-      throw _failureFromCode(null);
     } on TimeoutException {
       throw _failureFromCode(null);
     } catch (_) {
@@ -111,8 +105,7 @@ class AskAiRepository {
         );
       default:
         return AskAiFailure(
-          message:
-              'Unable to reach the server. Check your connection and try again.',
+          message: 'Unable to reach the server. Check your connection and try again.',
           code: code ?? 'network_error',
         );
     }

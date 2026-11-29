@@ -50,44 +50,54 @@ async function callGemini(params: {
   apiKey: string;
   model: string;
   prompt: string;
-}): Promise<{ ok: true; text: string } | { ok: false; status: number; detail: string }> {
-  const endpoint =
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent` +
-    `?key=${encodeURIComponent(params.apiKey)}`;
+}): Promise<
+  { ok: true; text: string } | { ok: false; status: number; detail: string }
+> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent`;
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: params.prompt }],
-        },
-      ],
-      generationConfig: {
-        responseMimeType: "application/json",
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20_000);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": params.apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: params.prompt }],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+        },
+      }),
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    console.error(
-      `Gemini (${params.model}) returned HTTP ${response.status}: ${errText}`,
-    );
-    return {
-      ok: false,
-      status: response.status,
-      detail: errText,
-    };
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      console.error(
+        `Gemini (${params.model}) returned HTTP ${response.status}: ${errText}`,
+      );
+      return { ok: false, status: response.status, detail: errText };
+    }
+
+    const data = (await response.json()) as GeminiResponseBody;
+    const text = (data.candidates?.[0]?.content?.parts ?? [])
+      .map((part) => (typeof part.text === "string" ? part.text : ""))
+      .join("");
+    return { ok: true, text };
+  } catch (err) {
+    console.error(`Gemini (${params.model}) request failed or timed out:`, err);
+    return { ok: false, status: 503, detail: String(err) };
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const data = (await response.json()) as GeminiResponseBody;
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-  return { ok: true, text };
 }
 
 async function callGeminiWithRetry(params: {
@@ -96,8 +106,7 @@ async function callGeminiWithRetry(params: {
   fallbackModel?: string;
   prompt: string;
 }): Promise<
-  | { ok: true; text: string }
-  | { ok: false; kind: "busy" | "failed" }
+  { ok: true; text: string } | { ok: false; kind: "busy" | "failed" }
 > {
   const models = [
     params.primaryModel,
@@ -144,7 +153,9 @@ async function callGeminiWithRetry(params: {
 function buildPrompt(question: string, notes: NoteRow[]): string {
   const contextBlocks = notes.map((note) => {
     const title =
-      note.title && note.title.trim().length > 0 ? note.title.trim() : "Untitled";
+      note.title && note.title.trim().length > 0
+        ? note.title.trim()
+        : "Untitled";
     const rawContent = note.content ?? "";
     const trimmedContent =
       rawContent.length > 1500 ? rawContent.slice(0, 1500) : rawContent;
@@ -317,7 +328,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
-  if (!enoughInformation || validSources.length === 0 || answerText.length === 0) {
+  if (
+    !enoughInformation ||
+    validSources.length === 0 ||
+    answerText.length === 0
+  ) {
     return jsonResponse({
       answer: null,
       insufficient: true,
