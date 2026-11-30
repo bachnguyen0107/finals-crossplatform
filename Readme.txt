@@ -5,35 +5,61 @@ Links
 - Native platform:         Android (release APK: release/app-release.apk)
 
 Grading accounts (already activated)
-- Account A: nguyentest2@gmail.com / 123456
+- Account A: tranbachnguyen0805+act2@gmail.com / 123456
 - Account B:tranbachnguyen0805+act1@gmail.com / 123456
 A note is shared between A and B so sharing and real-time editing can be tested
 by signing in to each account in a different browser (or one normal and one
 incognito window).
 
+QUICK START (from a fresh clone)
 The backend (Supabase database, storage, edge functions) and the web app are
-already deployed and running. To run or rebuild the app you only need Flutter
-and the .env file below; you do NOT need to create your own Supabase project.
+already deployed and running. To run or rebuild the app you only need Flutter,
+Git and the .env file below; you do NOT need to create a Supabase project.
 
-1. Install Flutter 3.47.7 (stable) and check:  flutter --version
-2. In the project folder, create a file named .env with exactly:
+1. Install Flutter 3.47.7 (stable) and Git, then check:
+       flutter --version
+       flutter doctor
+
+2. Clone the repository and open the project folder:
+       git clone https://github.com/bachnguyen0107/finals-crossplatform.git
+       cd finals-crossplatform
+
+3. Create the .env file in the project folder (same folder as pubspec.yaml):
+       Windows:        copy .env.example .env
+       macOS / Linux:  cp .env.example .env
+   Open .env in a text editor and make it contain exactly:
 
        SUPABASE_URL=https://nxiajtfwoizbpqsljpwu.supabase.co
        SUPABASE_ANON_KEY=sb_publishable_PoIh3ufOh-gY4VB5y_Sixw_FUG0XAi0
 
-   (Windows: copy .env.example .env   — then fill in the two values.)
    This key is the public "publishable" key. It is safe to share; every table
    is protected by Row Level Security. Secret keys are never in the app.
-3. flutter pub get
-4. Run on the web:      flutter run -d chrome --dart-define-from-file=.env
-   Run on Android:      flutter run -d <device-id> --dart-define-from-file=.env
-5. Tests:               flutter test
-6. Release builds:      see section 6.
+   Without this file the app starts but cannot connect to the backend.
 
-To install the submitted APK (release/app-release.apk) on a phone: copy it to
-the phone, open it, and allow "Install unknown apps" for the file manager or
-browser when Android asks. If an older version with the same name is
-installed, uninstall it first.
+4. Install the dependencies:
+       flutter pub get
+
+5. Run the app:
+       Web (Chrome):  flutter run -d chrome --dart-define-from-file=.env
+       Android:       flutter devices
+                      flutter run -d <device-id> --dart-define-from-file=.env
+   Sign in with one of the grading accounts above.
+
+6. Run the checks and tests:
+       flutter analyze
+       flutter test
+       flutter test integration_test/notes_flow_test.dart -d <android-device-id>
+
+7. Build the releases (details in section 6):
+       flutter build web --release --dart-define-from-file=.env
+       flutter build apk --release --dart-define-from-file=.env
+   Without android/key.properties the APK is signed with the debug key, which
+   is fine for installing and testing.
+
+Installing the submitted APK (release/app-release.apk): copy it to an Android
+phone, open it, and allow "Install unknown apps" when Android asks. If an
+older version of the app is installed, uninstall it first.
+
 
 1. Requirements
 - Flutter 3.47.7 (stable channel), Dart 3.13.5
