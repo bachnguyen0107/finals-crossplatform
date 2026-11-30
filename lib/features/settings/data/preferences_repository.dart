@@ -5,8 +5,8 @@ import '../../notes/application/note_view_mode.dart';
 
 enum NoteFontSize {
   small(label: 'Small', fontSize: 14.0),
-  medium(label: 'Medium', fontSize: 16.0),
-  large(label: 'Large', fontSize: 18.0);
+  medium(label: 'Medium', fontSize: 17.0),
+  large(label: 'Large', fontSize: 22.0);
 
   const NoteFontSize({required this.label, required this.fontSize});
 

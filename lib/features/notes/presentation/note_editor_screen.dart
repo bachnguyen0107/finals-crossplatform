@@ -21,6 +21,7 @@ import '../application/note_realtime.dart';
 import '../domain/note.dart';
 import 'widgets/delete_note_dialog.dart';
 import 'widgets/save_status_indicator.dart';
+import '../../settings/application/settings_providers.dart';
 
 enum _LockMenuAction { changePassword, removeLock }
 
@@ -697,6 +698,9 @@ class _NoteEditorFormState extends ConsumerState<_NoteEditorForm> {
                   maxLines: null,
                   keyboardType: TextInputType.multiline,
                   textAlignVertical: TextAlignVertical.top,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontSize: ref.watch(noteFontSizeValueProvider),
+                  ),
                   decoration: const InputDecoration(
                     hintText: 'Start typing your note...',
                     border: InputBorder.none,
